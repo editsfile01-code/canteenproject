@@ -1,71 +1,55 @@
 <?php
 session_start();
-include("php/db.php");
+include("../php/db.php");
 
 $message = "";
 
-if(isset($_SESSION['user_id'])){
-    header("Location: index.php");
+if(isset($_SESSION['admin'])){
+    header("Location: dashboard.php");
     exit();
 }
 
 if(isset($_POST['login'])){
 
-    $email = trim($_POST['email']);
+    $username = trim($_POST['username']);
     $password = trim($_POST['password']);
 
-    if(empty($email) || empty($password)){
+    if(empty($username) || empty($password)){
 
-        $message = "<div class='error'>Please enter Email and Password.</div>";
+        $message = "Please enter Username and Password.";
 
     }else{
 
-        // Get user by email
-        $stmt = $conn->prepare("SELECT * FROM users WHERE email=? LIMIT 1");
+        $sql = "SELECT * FROM admins WHERE username=? AND password=?";
 
-        if(!$stmt){
-            die("Prepare failed: " . $conn->error);
-        }
+        $stmt = mysqli_prepare($conn,$sql);
 
-        $stmt->bind_param("s",$email);
-        $stmt->execute();
+        mysqli_stmt_bind_param($stmt,"ss",$username,$password);
 
-        $result = $stmt->get_result();
+        mysqli_stmt_execute($stmt);
 
-        if($result->num_rows == 1){
+        $result = mysqli_stmt_get_result($stmt);
 
-            $user = $result->fetch_assoc();
+        if(mysqli_num_rows($result)==1){
 
-            // Verify hashed password
-            if(password_verify($password,$user['password'])){
+            session_regenerate_id(true);
 
-                session_regenerate_id(true);
+            $_SESSION['admin']=$username;
 
-                $_SESSION['user_id'] = $user['id'];
-                $_SESSION['user_name'] = $user['name'];
-                $_SESSION['user_email'] = $user['email'];
-
-                header("Location: index.php");
-                exit();
-
-            }else{
-
-                $message = "<div class='error'>Invalid Email or Password.</div>";
-
-            }
+            header("Location: dashboard.php");
+            exit();
 
         }else{
 
-            $message = "<div class='error'>Invalid Email or Password.</div>";
+            $message="Invalid Username or Password";
 
         }
-
-        $stmt->close();
 
     }
 
 }
 ?>
+
 <!DOCTYPE html>
 <html lang="en">
 
@@ -74,12 +58,11 @@ if(isset($_POST['login'])){
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-<title>Student Login</title>
+<title>College Canteen Admin Login</title>
 
-<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 
-<link rel="stylesheet"
-href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.1/css/all.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.1/css/all.min.css">
 
 <style>
 
@@ -112,19 +95,71 @@ animation:bgMove 12s ease infinite;
 
 }
 
+.circle{
+
+position:absolute;
+border-radius:50%;
+background:rgba(255,255,255,.15);
+animation:float 10s linear infinite;
+
+}
+
+.circle:nth-child(1){
+
+width:180px;
+height:180px;
+left:-60px;
+top:-60px;
+
+}
+
+.circle:nth-child(2){
+
+width:220px;
+height:220px;
+right:-80px;
+bottom:-80px;
+animation-duration:15s;
+
+}
+
+@keyframes float{
+
+0%{transform:translateY(0) rotate(0deg);}
+50%{transform:translateY(-30px) rotate(180deg);}
+100%{transform:translateY(0) rotate(360deg);}
+
+}
+
 .login-box{
 
 width:420px;
 padding:40px;
-border-radius:20px;
-
 background:rgba(255,255,255,.15);
-
 backdrop-filter:blur(18px);
-
+border-radius:20px;
 border:1px solid rgba(255,255,255,.3);
+box-shadow:0 10px 30px rgba(0,0,0,.3);
 
-box-shadow:0 15px 30px rgba(0,0,0,.25);
+animation:fade .8s;
+
+}
+
+@keyframes fade{
+
+from{
+
+opacity:0;
+transform:translateY(-40px);
+
+}
+
+to{
+
+opacity:1;
+transform:translateY(0);
+
+}
 
 }
 
@@ -132,7 +167,7 @@ box-shadow:0 15px 30px rgba(0,0,0,.25);
 
 text-align:center;
 font-size:60px;
-color:white;
+color:#fff;
 margin-bottom:10px;
 
 }
@@ -156,24 +191,24 @@ margin-bottom:20px;
 
 width:100%;
 padding:15px 50px;
-
 border:none;
 outline:none;
-
 border-radius:10px;
-
 font-size:16px;
 
 }
 
-.input-box i:first-child{
+.input-box input:focus{
+
+box-shadow:0 0 15px #00ffd5;
+
+}
+
+.input-box .left{
 
 position:absolute;
-
 left:18px;
-
-top:17px;
-
+top:16px;
 color:#00b894;
 
 }
@@ -181,13 +216,9 @@ color:#00b894;
 .eye{
 
 position:absolute;
-
 right:18px;
-
-top:17px;
-
+top:16px;
 cursor:pointer;
-
 color:#00b894;
 
 }
@@ -195,23 +226,14 @@ color:#00b894;
 button{
 
 width:100%;
-
 padding:15px;
-
 border:none;
-
 border-radius:10px;
-
 background:#00c853;
-
 color:white;
-
 font-size:18px;
-
 font-weight:bold;
-
 cursor:pointer;
-
 transition:.3s;
 
 }
@@ -219,48 +241,16 @@ transition:.3s;
 button:hover{
 
 background:#009624;
+transform:translateY(-2px);
 
 }
 
 .error{
 
-background:#ffebee;
-
-color:#c62828;
-
-padding:10px;
-
-border-radius:8px;
-
-margin-bottom:20px;
-
-text-align:center;
-
-}
-
-.links{
-
 margin-top:20px;
-
-display:flex;
-
-justify-content:space-between;
-
-}
-
-.links a{
-
-color:white;
-
-text-decoration:none;
-
-font-size:14px;
-
-}
-
-.links a:hover{
-
-text-decoration:underline;
+text-align:center;
+font-weight:bold;
+color:#ffdddd;
 
 }
 
@@ -281,35 +271,36 @@ padding:30px;
 
 <body>
 
+<div class="circle"></div>
+<div class="circle"></div>
+
 <div class="login-box">
 
 <div class="logo">
 
-<i class="fa-solid fa-user-graduate"></i>
+<i class="fa-solid fa-utensils"></i>
 
 </div>
 
-<h2>Student Login</h2>
-
-<?php echo $message; ?>
+<h2>College Canteen Admin</h2>
 
 <form method="POST">
 
 <div class="input-box">
 
-<i class="fa-solid fa-envelope"></i>
+<i class="fa-solid fa-user left"></i>
 
 <input
-type="email"
-name="email"
-placeholder="Email Address"
+type="text"
+name="username"
+placeholder="Username"
 required>
 
 </div>
 
 <div class="input-box">
 
-<i class="fa-solid fa-lock"></i>
+<i class="fa-solid fa-lock left"></i>
 
 <input
 type="password"
@@ -333,15 +324,9 @@ Login
 
 </form>
 
-<div class="links">
+<div class="error">
 
-<a href="forgot_password.php">
-Forgot Password?
-</a>
-
-<a href="register.php">
-Create Account
-</a>
+<?php echo $message; ?>
 
 </div>
 
@@ -351,15 +336,15 @@ Create Account
 
 function showPassword(){
 
-let password=document.getElementById("password");
+var x=document.getElementById("password");
 
-if(password.type==="password"){
+if(x.type==="password"){
 
-password.type="text";
+x.type="text";
 
 }else{
 
-password.type="password";
+x.type="password";
 
 }
 
@@ -368,4 +353,5 @@ password.type="password";
 </script>
 
 </body>
+
 </html>
