@@ -1,13 +1,13 @@
 <?php
 session_start();
 
-// Clear all session data
+// Remove all session variables
 $_SESSION = array();
 
 // Destroy session
 session_destroy();
 
-// Redirect to student login page
+// Redirect to Admin Login
 header("Location: login.php");
 exit();
 ?>
